@@ -7,11 +7,13 @@
  */
 import type { Expense } from "./expense";
 import type { Member } from "./member";
+import type { ProjectDetailStatus } from "./projectDetailStatus";
 
 export interface ProjectDetail {
   id: number;
   name: string;
   description?: string | null;
+  status: ProjectDetailStatus;
   createdAt: Date;
   members: Member[];
   expenses: Expense[];

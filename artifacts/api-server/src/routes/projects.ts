@@ -11,6 +11,7 @@ router.get("/projects", async (req, res) => {
         id: projectsTable.id,
         name: projectsTable.name,
         description: projectsTable.description,
+        status: projectsTable.status,
         createdAt: projectsTable.createdAt,
         memberCount: sql<number>`cast(count(distinct ${membersTable.id}) as int)`,
         totalExpenses: sql<number>`coalesce(cast(sum(distinct ${expensesTable.amount}) as float), 0)`,
@@ -90,6 +91,23 @@ router.get("/projects/:projectId", async (req, res) => {
     }));
 
     res.json({ ...project, members, expenses });
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
+router.post("/projects/:projectId/close", async (req, res) => {
+  try {
+    const projectId = parseInt(req.params.projectId);
+    if (isNaN(projectId)) return res.status(400).json({ error: "Invalid project ID" });
+    const [project] = await db
+      .update(projectsTable)
+      .set({ status: "closed" })
+      .where(eq(projectsTable.id, projectId))
+      .returning();
+    if (!project) return res.status(404).json({ error: "Project not found" });
+    res.json(project);
   } catch (err) {
     req.log.error(err);
     res.status(500).json({ error: "Internal server error" });

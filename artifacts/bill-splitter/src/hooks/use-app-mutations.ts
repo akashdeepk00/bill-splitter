@@ -6,6 +6,7 @@ import {
   useRemoveMember, 
   useCreateExpense, 
   useDeleteExpense,
+  useCloseProject,
   getListProjectsQueryKey,
   getGetProjectQueryKey,
   getGetSettlementsQueryKey,
@@ -91,12 +92,24 @@ export function useAppMutations() {
     }
   });
 
+  const closeProject = useCloseProject({
+    mutation: {
+      onSuccess: (_, variables) => {
+        invalidateProjects();
+        queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(variables.projectId) });
+        toast({ title: "Project submitted", description: "The project has been closed. Download your report below." });
+      },
+      onError: (err) => toast({ variant: "destructive", title: "Error", description: err.message })
+    }
+  });
+
   return {
     createProject,
     deleteProject,
     addMember,
     removeMember,
     createExpense,
-    deleteExpense
+    deleteExpense,
+    closeProject
   };
 }

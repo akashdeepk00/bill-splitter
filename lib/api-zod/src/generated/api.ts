@@ -21,6 +21,7 @@ export const ListProjectsResponseItem = zod.object({
   id: zod.number(),
   name: zod.string(),
   description: zod.string().nullish(),
+  status: zod.enum(["active", "closed"]),
   createdAt: zod.coerce.date(),
   memberCount: zod.number(),
   totalExpenses: zod.number(),
@@ -36,6 +37,23 @@ export const CreateProjectBody = zod.object({
 });
 
 /**
+ * @summary Close/submit a project
+ */
+export const CloseProjectParams = zod.object({
+  projectId: zod.coerce.number(),
+});
+
+export const CloseProjectResponse = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  description: zod.string().nullish(),
+  status: zod.enum(["active", "closed"]),
+  createdAt: zod.coerce.date(),
+  memberCount: zod.number(),
+  totalExpenses: zod.number(),
+});
+
+/**
  * @summary Get a project by ID
  */
 export const GetProjectParams = zod.object({
@@ -46,6 +64,7 @@ export const GetProjectResponse = zod.object({
   id: zod.number(),
   name: zod.string(),
   description: zod.string().nullish(),
+  status: zod.enum(["active", "closed"]),
   createdAt: zod.coerce.date(),
   members: zod.array(
     zod.object({

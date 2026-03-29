@@ -16,5 +16,7 @@ export * from "./member";
 export * from "./memberBalance";
 export * from "./project";
 export * from "./projectDetail";
+export * from "./projectDetailStatus";
+export * from "./projectStatus";
 export * from "./settlement";
 export * from "./settlementSummary";

@@ -13,14 +13,30 @@ export interface ErrorResponse {
   error: string;
 }
 
+export type ProjectStatus = (typeof ProjectStatus)[keyof typeof ProjectStatus];
+
+export const ProjectStatus = {
+  active: "active",
+  closed: "closed",
+} as const;
+
 export interface Project {
   id: number;
   name: string;
   description?: string | null;
+  status: ProjectStatus;
   createdAt: string;
   memberCount: number;
   totalExpenses: number;
 }
+
+export type ProjectDetailStatus =
+  (typeof ProjectDetailStatus)[keyof typeof ProjectDetailStatus];
+
+export const ProjectDetailStatus = {
+  active: "active",
+  closed: "closed",
+} as const;
 
 export interface Member {
   id: number;
@@ -44,6 +60,7 @@ export interface ProjectDetail {
   id: number;
   name: string;
   description?: string | null;
+  status: ProjectDetailStatus;
   createdAt: string;
   members: Member[];
   expenses: Expense[];

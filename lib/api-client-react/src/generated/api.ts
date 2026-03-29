@@ -275,6 +275,90 @@ export const useCreateProject = <
 };
 
 /**
+ * @summary Close/submit a project
+ */
+export const getCloseProjectUrl = (projectId: number) => {
+  return `/api/projects/${projectId}/close`;
+};
+
+export const closeProject = async (
+  projectId: number,
+  options?: RequestInit,
+): Promise<Project> => {
+  return customFetch<Project>(getCloseProjectUrl(projectId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getCloseProjectMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeProject>>,
+    TError,
+    { projectId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof closeProject>>,
+  TError,
+  { projectId: number },
+  TContext
+> => {
+  const mutationKey = ["closeProject"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof closeProject>>,
+    { projectId: number }
+  > = (props) => {
+    const { projectId } = props ?? {};
+
+    return closeProject(projectId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CloseProjectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof closeProject>>
+>;
+
+export type CloseProjectMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Close/submit a project
+ */
+export const useCloseProject = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof closeProject>>,
+    TError,
+    { projectId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof closeProject>>,
+  TError,
+  { projectId: number },
+  TContext
+> => {
+  return useMutation(getCloseProjectMutationOptions(options));
+};
+
+/**
  * @summary Get a project by ID
  */
 export const getGetProjectUrl = (projectId: number) => {

@@ -61,6 +61,31 @@ paths:
               schema:
                 $ref: "#/components/schemas/Project"
 
+  /projects/{projectId}/close:
+    post:
+      operationId: closeProject
+      tags: [projects]
+      summary: Close/submit a project
+      parameters:
+        - name: projectId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Closed project
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Project"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
   /projects/{projectId}:
     get:
       operationId: getProject
@@ -274,6 +299,9 @@ components:
         description:
           type: string
           nullable: true
+        status:
+          type: string
+          enum: [active, closed]
         createdAt:
           type: string
           format: date-time
@@ -284,6 +312,7 @@ components:
       required:
         - id
         - name
+        - status
         - createdAt
         - memberCount
         - totalExpenses
@@ -298,6 +327,9 @@ components:
         description:
           type: string
           nullable: true
+        status:
+          type: string
+          enum: [active, closed]
         createdAt:
           type: string
           format: date-time
@@ -312,6 +344,7 @@ components:
       required:
         - id
         - name
+        - status
         - createdAt
         - members
         - expenses

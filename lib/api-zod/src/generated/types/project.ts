@@ -5,11 +5,13 @@
  * Bill Splitter API
  * OpenAPI spec version: 0.1.0
  */
+import type { ProjectStatus } from "./projectStatus";
 
 export interface Project {
   id: number;
   name: string;
   description?: string | null;
+  status: ProjectStatus;
   createdAt: Date;
   memberCount: number;
   totalExpenses: number;
