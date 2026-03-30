@@ -275,6 +275,165 @@ export const useCreateProject = <
 };
 
 /**
+ * @summary List all global members
+ */
+export const getListAllMembersUrl = () => {
+  return `/api/members`;
+};
+
+export const listAllMembers = async (
+  options?: RequestInit,
+): Promise<Member[]> => {
+  return customFetch<Member[]>(getListAllMembersUrl(), {
+    ...options,
+    method: "GET",
+  });
+};
+
+export const getListAllMembersQueryKey = () => {
+  return [`/api/members`] as const;
+};
+
+export const getListAllMembersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listAllMembers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAllMembers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListAllMembersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listAllMembers>>> = ({
+    signal,
+  }) => listAllMembers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listAllMembers>>,
+    TError,
+    TData
+  > & { queryKey: QueryKey };
+};
+
+export type ListAllMembersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listAllMembers>>
+>;
+export type ListAllMembersQueryError = ErrorType<unknown>;
+
+/**
+ * @summary List all global members
+ */
+
+export function useListAllMembers<
+  TData = Awaited<ReturnType<typeof listAllMembers>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: UseQueryOptions<
+    Awaited<ReturnType<typeof listAllMembers>>,
+    TError,
+    TData
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseQueryResult<TData, TError> & { queryKey: QueryKey } {
+  const queryOptions = getListAllMembersQueryOptions(options);
+
+  const query = useQuery(queryOptions) as UseQueryResult<TData, TError> & {
+    queryKey: QueryKey;
+  };
+
+  return { ...query, queryKey: queryOptions.queryKey };
+}
+
+/**
+ * @summary Duplicate a submitted project as a new active project
+ */
+export const getDuplicateProjectUrl = (projectId: number) => {
+  return `/api/projects/${projectId}/duplicate`;
+};
+
+export const duplicateProject = async (
+  projectId: number,
+  options?: RequestInit,
+): Promise<Project> => {
+  return customFetch<Project>(getDuplicateProjectUrl(projectId), {
+    ...options,
+    method: "POST",
+  });
+};
+
+export const getDuplicateProjectMutationOptions = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof duplicateProject>>,
+    TError,
+    { projectId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof duplicateProject>>,
+  TError,
+  { projectId: number },
+  TContext
+> => {
+  const mutationKey = ["duplicateProject"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof duplicateProject>>,
+    { projectId: number }
+  > = (props) => {
+    const { projectId } = props ?? {};
+
+    return duplicateProject(projectId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DuplicateProjectMutationResult = NonNullable<
+  Awaited<ReturnType<typeof duplicateProject>>
+>;
+
+export type DuplicateProjectMutationError = ErrorType<ErrorResponse>;
+
+/**
+ * @summary Duplicate a submitted project as a new active project
+ */
+export const useDuplicateProject = <
+  TError = ErrorType<ErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof duplicateProject>>,
+    TError,
+    { projectId: number },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof duplicateProject>>,
+  TError,
+  { projectId: number },
+  TContext
+> => {
+  return useMutation(getDuplicateProjectMutationOptions(options));
+};
+
+/**
  * @summary Close/submit a project
  */
 export const getCloseProjectUrl = (projectId: number) => {
@@ -960,6 +1119,102 @@ export const useCreateExpense = <
   TContext
 > => {
   return useMutation(getCreateExpenseMutationOptions(options));
+};
+
+/**
+ * @summary Update an expense
+ */
+export const getUpdateExpenseUrl = (projectId: number, expenseId: number) => {
+  return `/api/projects/${projectId}/expenses/${expenseId}`;
+};
+
+export const updateExpense = async (
+  projectId: number,
+  expenseId: number,
+  createExpenseInput: CreateExpenseInput,
+  options?: RequestInit,
+): Promise<Expense> => {
+  return customFetch<Expense>(getUpdateExpenseUrl(projectId, expenseId), {
+    ...options,
+    method: "PUT",
+    headers: { "Content-Type": "application/json", ...options?.headers },
+    body: JSON.stringify(createExpenseInput),
+  });
+};
+
+export const getUpdateExpenseMutationOptions = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExpense>>,
+    TError,
+    {
+      projectId: number;
+      expenseId: number;
+      data: BodyType<CreateExpenseInput>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateExpense>>,
+  TError,
+  { projectId: number; expenseId: number; data: BodyType<CreateExpenseInput> },
+  TContext
+> => {
+  const mutationKey = ["updateExpense"];
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateExpense>>,
+    { projectId: number; expenseId: number; data: BodyType<CreateExpenseInput> }
+  > = (props) => {
+    const { projectId, expenseId, data } = props ?? {};
+
+    return updateExpense(projectId, expenseId, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateExpenseMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateExpense>>
+>;
+export type UpdateExpenseMutationBody = BodyType<CreateExpenseInput>;
+export type UpdateExpenseMutationError = ErrorType<unknown>;
+
+/**
+ * @summary Update an expense
+ */
+export const useUpdateExpense = <
+  TError = ErrorType<unknown>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateExpense>>,
+    TError,
+    {
+      projectId: number;
+      expenseId: number;
+      data: BodyType<CreateExpenseInput>;
+    },
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationResult<
+  Awaited<ReturnType<typeof updateExpense>>,
+  TError,
+  { projectId: number; expenseId: number; data: BodyType<CreateExpenseInput> },
+  TContext
+> => {
+  return useMutation(getUpdateExpenseMutationOptions(options));
 };
 
 /**

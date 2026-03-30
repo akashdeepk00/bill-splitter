@@ -6,12 +6,15 @@ import {
   useRemoveMember, 
   useCreateExpense, 
   useDeleteExpense,
+  useUpdateExpense,
   useCloseProject,
+  useDuplicateProject,
   getListProjectsQueryKey,
   getGetProjectQueryKey,
   getGetSettlementsQueryKey,
   getListMembersQueryKey,
-  getListExpensesQueryKey
+  getListExpensesQueryKey,
+  getListAllMembersQueryKey
 } from "@workspace/api-client-react";
 import { useToast } from "@/hooks/use-toast";
 
@@ -92,12 +95,33 @@ export function useAppMutations() {
     }
   });
 
+  const updateExpense = useUpdateExpense({
+    mutation: {
+      onSuccess: (_, variables) => {
+        invalidateProjectDetails(variables.projectId);
+        toast({ title: "Expense updated", description: "Balances have been recalculated." });
+      },
+      onError: (err) => toast({ variant: "destructive", title: "Error", description: err.message })
+    }
+  });
+
   const closeProject = useCloseProject({
     mutation: {
       onSuccess: (_, variables) => {
         invalidateProjects();
         queryClient.invalidateQueries({ queryKey: getGetProjectQueryKey(variables.projectId) });
         toast({ title: "Project submitted", description: "The project has been closed. Download your report below." });
+      },
+      onError: (err) => toast({ variant: "destructive", title: "Error", description: err.message })
+    }
+  });
+
+  const duplicateProject = useDuplicateProject({
+    mutation: {
+      onSuccess: (data) => {
+        invalidateProjects();
+        queryClient.invalidateQueries({ queryKey: getListAllMembersQueryKey() });
+        toast({ title: "Project duplicated!", description: `"${data.name}" is ready.` });
       },
       onError: (err) => toast({ variant: "destructive", title: "Error", description: err.message })
     }
@@ -110,6 +134,8 @@ export function useAppMutations() {
     removeMember,
     createExpense,
     deleteExpense,
-    closeProject
+    updateExpense,
+    closeProject,
+    duplicateProject
   };
 }

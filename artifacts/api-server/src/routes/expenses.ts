@@ -1,5 +1,5 @@
 import { Router, type IRouter } from "express";
-import { db, expensesTable, expenseSplitsTable, membersTable } from "@workspace/db";
+import { db, expensesTable, expenseSplitsTable, membersTable, projectMembersTable } from "@workspace/db";
 import { eq, sql } from "drizzle-orm";
 
 const router: IRouter = Router();
@@ -88,6 +88,43 @@ router.post("/projects/:projectId/expenses", async (req, res) => {
   }
 });
 
+router.put("/projects/:projectId/expenses/:expenseId", async (req, res) => {
+  try {
+    const projectId = parseInt(req.params.projectId);
+    const expenseId = parseInt(req.params.expenseId);
+    if (isNaN(expenseId) || isNaN(projectId)) return res.status(400).json({ error: "Invalid ID" });
+
+    const { description, amount, paidById, splitAmong } = req.body;
+    if (!description || !amount || !paidById || !Array.isArray(splitAmong) || splitAmong.length === 0) {
+      return res.status(400).json({ error: "description, amount, paidById and splitAmong are required" });
+    }
+
+    const [expense] = await db
+      .update(expensesTable)
+      .set({ description: description.trim(), amount: String(parseFloat(amount)), paidById })
+      .where(eq(expensesTable.id, expenseId))
+      .returning();
+
+    if (!expense) return res.status(404).json({ error: "Expense not found" });
+
+    await db.delete(expenseSplitsTable).where(eq(expenseSplitsTable.expenseId, expenseId));
+    await db.insert(expenseSplitsTable).values(
+      splitAmong.map((memberId: number) => ({ expenseId, memberId }))
+    );
+
+    const [payer] = await db.select().from(membersTable).where(eq(membersTable.id, paidById));
+    res.json({
+      ...expense,
+      amount: parseFloat(expense.amount as unknown as string),
+      paidByName: payer?.name ?? "",
+      splitAmong,
+    });
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
+
 router.delete("/projects/:projectId/expenses/:expenseId", async (req, res) => {
   try {
     const expenseId = parseInt(req.params.expenseId);
@@ -105,7 +142,11 @@ router.get("/projects/:projectId/settlements", async (req, res) => {
     const projectId = parseInt(req.params.projectId);
     if (isNaN(projectId)) return res.status(400).json({ error: "Invalid project ID" });
 
-    const members = await db.select().from(membersTable).where(eq(membersTable.projectId, projectId));
+    const members = await db
+      .select({ id: membersTable.id, name: membersTable.name })
+      .from(membersTable)
+      .innerJoin(projectMembersTable, eq(projectMembersTable.memberId, membersTable.id))
+      .where(eq(projectMembersTable.projectId, projectId));
     if (members.length === 0) return res.json({ balances: [], settlements: [] });
 
     const expenseRows = await db

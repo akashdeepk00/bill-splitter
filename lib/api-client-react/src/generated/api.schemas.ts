@@ -40,7 +40,6 @@ export const ProjectDetailStatus = {
 
 export interface Member {
   id: number;
-  projectId: number;
   name: string;
   createdAt: string;
 }

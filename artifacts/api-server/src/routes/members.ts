@@ -1,14 +1,28 @@
 import { Router, type IRouter } from "express";
-import { db, membersTable, projectsTable } from "@workspace/db";
-import { eq, count } from "drizzle-orm";
+import { db, membersTable, projectMembersTable } from "@workspace/db";
+import { eq, count, and } from "drizzle-orm";
 
 const router: IRouter = Router();
+
+router.get("/members", async (req, res) => {
+  try {
+    const members = await db.select().from(membersTable).orderBy(membersTable.name);
+    res.json(members);
+  } catch (err) {
+    req.log.error(err);
+    res.status(500).json({ error: "Internal server error" });
+  }
+});
 
 router.get("/projects/:projectId/members", async (req, res) => {
   try {
     const projectId = parseInt(req.params.projectId);
     if (isNaN(projectId)) return res.status(400).json({ error: "Invalid project ID" });
-    const members = await db.select().from(membersTable).where(eq(membersTable.projectId, projectId));
+    const members = await db
+      .select({ id: membersTable.id, name: membersTable.name, createdAt: membersTable.createdAt })
+      .from(membersTable)
+      .innerJoin(projectMembersTable, eq(projectMembersTable.memberId, membersTable.id))
+      .where(eq(projectMembersTable.projectId, projectId));
     res.json(members);
   } catch (err) {
     req.log.error(err);
@@ -28,17 +42,28 @@ router.post("/projects/:projectId/members", async (req, res) => {
 
     const [{ memberCount }] = await db
       .select({ memberCount: count() })
-      .from(membersTable)
-      .where(eq(membersTable.projectId, projectId));
+      .from(projectMembersTable)
+      .where(eq(projectMembersTable.projectId, projectId));
 
     if (memberCount >= 5) {
       return res.status(400).json({ error: "Maximum 5 members per project" });
     }
 
-    const [member] = await db
-      .insert(membersTable)
-      .values({ projectId, name: name.trim() })
-      .returning();
+    const trimmed = name.trim();
+    let member = (await db.select().from(membersTable).where(eq(membersTable.name, trimmed)))[0];
+    if (!member) {
+      [member] = await db.insert(membersTable).values({ name: trimmed }).returning();
+    }
+
+    const existing = await db
+      .select()
+      .from(projectMembersTable)
+      .where(and(eq(projectMembersTable.projectId, projectId), eq(projectMembersTable.memberId, member.id)));
+    if (existing.length > 0) {
+      return res.status(400).json({ error: "Member already in this project" });
+    }
+
+    await db.insert(projectMembersTable).values({ projectId, memberId: member.id });
     res.status(201).json(member);
   } catch (err) {
     req.log.error(err);
@@ -48,9 +73,12 @@ router.post("/projects/:projectId/members", async (req, res) => {
 
 router.delete("/projects/:projectId/members/:memberId", async (req, res) => {
   try {
+    const projectId = parseInt(req.params.projectId);
     const memberId = parseInt(req.params.memberId);
-    if (isNaN(memberId)) return res.status(400).json({ error: "Invalid member ID" });
-    await db.delete(membersTable).where(eq(membersTable.id, memberId));
+    if (isNaN(memberId) || isNaN(projectId)) return res.status(400).json({ error: "Invalid ID" });
+    await db
+      .delete(projectMembersTable)
+      .where(and(eq(projectMembersTable.projectId, projectId), eq(projectMembersTable.memberId, memberId)));
     res.status(204).send();
   } catch (err) {
     req.log.error(err);

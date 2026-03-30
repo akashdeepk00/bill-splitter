@@ -37,6 +37,23 @@ export const CreateProjectBody = zod.object({
 });
 
 /**
+ * @summary List all global members
+ */
+export const ListAllMembersResponseItem = zod.object({
+  id: zod.number(),
+  name: zod.string(),
+  createdAt: zod.coerce.date(),
+});
+export const ListAllMembersResponse = zod.array(ListAllMembersResponseItem);
+
+/**
+ * @summary Duplicate a submitted project as a new active project
+ */
+export const DuplicateProjectParams = zod.object({
+  projectId: zod.coerce.number(),
+});
+
+/**
  * @summary Close/submit a project
  */
 export const CloseProjectParams = zod.object({
@@ -69,7 +86,6 @@ export const GetProjectResponse = zod.object({
   members: zod.array(
     zod.object({
       id: zod.number(),
-      projectId: zod.number(),
       name: zod.string(),
       createdAt: zod.coerce.date(),
     }),
@@ -104,7 +120,6 @@ export const ListMembersParams = zod.object({
 
 export const ListMembersResponseItem = zod.object({
   id: zod.number(),
-  projectId: zod.number(),
   name: zod.string(),
   createdAt: zod.coerce.date(),
 });
@@ -160,6 +175,32 @@ export const CreateExpenseBody = zod.object({
   amount: zod.number(),
   paidById: zod.number(),
   splitAmong: zod.array(zod.number()),
+});
+
+/**
+ * @summary Update an expense
+ */
+export const UpdateExpenseParams = zod.object({
+  projectId: zod.coerce.number(),
+  expenseId: zod.coerce.number(),
+});
+
+export const UpdateExpenseBody = zod.object({
+  description: zod.string(),
+  amount: zod.number(),
+  paidById: zod.number(),
+  splitAmong: zod.array(zod.number()),
+});
+
+export const UpdateExpenseResponse = zod.object({
+  id: zod.number(),
+  projectId: zod.number(),
+  description: zod.string(),
+  amount: zod.number(),
+  paidById: zod.number(),
+  paidByName: zod.string(),
+  splitAmong: zod.array(zod.number()),
+  createdAt: zod.coerce.date(),
 });
 
 /**

@@ -8,7 +8,6 @@
 
 export interface Member {
   id: number;
-  projectId: number;
   name: string;
   createdAt: Date;
 }

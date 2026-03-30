@@ -1,16 +1,18 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { useParams, Link, useLocation } from "wouter";
-import { useGetProject, useGetSettlements } from "@workspace/api-client-react";
+import { useGetProject, useGetSettlements, type Expense } from "@workspace/api-client-react";
 import { Layout } from "@/components/layout";
 import { formatRupees, formatDate } from "@/lib/format";
 import { AddMemberDialog } from "@/components/add-member-dialog";
 import { CreateExpenseDialog } from "@/components/create-expense-dialog";
+import { EditExpenseDialog } from "@/components/edit-expense-dialog";
+import { MemberAvatar } from "@/components/member-avatar";
 import { useAppMutations } from "@/hooks/use-app-mutations";
 import { generateProjectReport } from "@/lib/generate-report";
 import { 
   ArrowLeft, Trash2, Users, Receipt, ArrowRightCircle, 
   AlertCircle, Wallet, UserMinus, CheckCircle2, Download, 
-  Lock, Loader2
+  Lock, Loader2, Pencil, Copy
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
@@ -31,10 +33,11 @@ export function ProjectDetail() {
   const projectId = parseInt(id);
   const [, setLocation] = useLocation();
   const [isDownloading, setIsDownloading] = useState(false);
+  const [editingExpense, setEditingExpense] = useState<Expense | null>(null);
   
   const { data: project, isLoading: projectLoading } = useGetProject(projectId);
   const { data: settlementsData } = useGetSettlements(projectId);
-  const { deleteProject, removeMember, deleteExpense, closeProject } = useAppMutations();
+  const { deleteProject, removeMember, deleteExpense, closeProject, duplicateProject } = useAppMutations();
 
   const isClosed = project?.status === "closed";
 
@@ -70,10 +73,6 @@ export function ProjectDetail() {
     });
   };
 
-  const handleSubmitProject = () => {
-    closeProject.mutate({ projectId });
-  };
-
   const handleDownloadReport = async () => {
     if (!settlementsData) return;
     setIsDownloading(true);
@@ -90,26 +89,34 @@ export function ProjectDetail() {
       {isClosed && (
         <motion.div
           initial={{ opacity: 0, y: -10 }} animate={{ opacity: 1, y: 0 }}
-          className="mb-6 flex items-center justify-between bg-emerald-50 border border-emerald-200 rounded-2xl px-5 py-4"
+          className="mb-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 rounded-2xl px-5 py-4"
         >
           <div className="flex items-center gap-3">
-            <CheckCircle2 className="w-5 h-5 text-emerald-600 flex-shrink-0" />
+            <div className="w-10 h-10 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+              <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+            </div>
             <div>
-              <p className="font-semibold text-emerald-800">Project Submitted</p>
-              <p className="text-sm text-emerald-600">This project is closed. All expenses have been recorded.</p>
+              <p className="font-bold text-emerald-800">Project Submitted ✓</p>
+              <p className="text-sm text-emerald-600">Closed — no further changes allowed.</p>
             </div>
           </div>
-          <Button
-            onClick={handleDownloadReport}
-            disabled={isDownloading || !settlementsData}
-            className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl gap-2 flex-shrink-0"
-          >
-            {isDownloading ? (
-              <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</>
-            ) : (
-              <><Download className="w-4 h-4" /> Download Report</>
-            )}
-          </Button>
+          <div className="flex gap-2 flex-shrink-0">
+            <Button
+              onClick={() => duplicateProject.mutate({ projectId })}
+              disabled={duplicateProject.isPending}
+              variant="outline"
+              className="border-emerald-300 text-emerald-700 hover:bg-emerald-50 rounded-xl gap-2"
+            >
+              <Copy className="w-4 h-4" /> Duplicate
+            </Button>
+            <Button
+              onClick={handleDownloadReport}
+              disabled={isDownloading || !settlementsData}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl gap-2"
+            >
+              {isDownloading ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</> : <><Download className="w-4 h-4" /> Download Report</>}
+            </Button>
+          </div>
         </motion.div>
       )}
 
@@ -120,30 +127,26 @@ export function ProjectDetail() {
         </Link>
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3">
-              <h1 className="text-4xl font-extrabold text-foreground tracking-tight">{project.name}</h1>
+            <div className="flex items-center gap-3 flex-wrap">
+              <h1 className="text-4xl font-black text-slate-800 tracking-tight">{project.name}</h1>
               {isClosed && (
-                <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-600 text-xs font-bold px-3 py-1 rounded-full border border-slate-200">
+                <span className="inline-flex items-center gap-1.5 bg-slate-100 text-slate-500 text-xs font-bold px-3 py-1 rounded-full border border-slate-200">
                   <Lock className="w-3 h-3" /> Closed
                 </span>
               )}
             </div>
             <p className="text-muted-foreground mt-2 text-lg">{project.description || "Manage your shared expenses"}</p>
-            <div className="flex items-center gap-4 mt-4 text-sm font-medium text-slate-500">
+            <div className="flex items-center gap-4 mt-3 text-sm font-semibold text-slate-500">
               <span className="flex items-center gap-1.5"><Users className="w-4 h-4" /> {project.members.length}/5 Members</span>
               <span className="flex items-center gap-1.5"><Receipt className="w-4 h-4" /> {project.expenses.length} Expenses</span>
             </div>
           </div>
           
-          <div className="flex items-center gap-3">
-            {/* Submit Button - only when active */}
+          <div className="flex items-center gap-2 flex-wrap">
             {!isClosed && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
-                  <Button 
-                    className="bg-primary hover:bg-primary/90 text-white rounded-xl gap-2"
-                    disabled={closeProject.isPending}
-                  >
+                  <Button className="bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white rounded-xl gap-2 shadow-md shadow-teal-200" disabled={closeProject.isPending}>
                     <CheckCircle2 className="w-4 h-4" /> Submit Project
                   </Button>
                 </AlertDialogTrigger>
@@ -157,8 +160,8 @@ export function ProjectDetail() {
                   </AlertDialogHeader>
                   <AlertDialogFooter>
                     <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
-                    <AlertDialogAction onClick={handleSubmitProject} className="bg-primary hover:bg-primary/90 rounded-xl">
-                      Yes, submit project
+                    <AlertDialogAction onClick={() => closeProject.mutate({ projectId })} className="bg-primary hover:bg-primary/90 rounded-xl">
+                      Yes, submit
                     </AlertDialogAction>
                   </AlertDialogFooter>
                 </AlertDialogContent>
@@ -173,16 +176,15 @@ export function ProjectDetail() {
               </AlertDialogTrigger>
               <AlertDialogContent className="rounded-2xl">
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                  <AlertDialogTitle>Delete this project?</AlertDialogTitle>
                   <AlertDialogDescription>
-                    This action cannot be undone. This will permanently delete the project
-                    and remove all associated expenses and members.
+                    This action cannot be undone. All expenses and member links will be permanently deleted.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
                   <AlertDialogCancel className="rounded-xl">Cancel</AlertDialogCancel>
                   <AlertDialogAction onClick={handleDeleteProject} className="bg-destructive hover:bg-destructive/90 rounded-xl">
-                    Yes, delete project
+                    Yes, delete
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -193,61 +195,74 @@ export function ProjectDetail() {
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
         
-        {/* LEFT COLUMN: Expenses & Members */}
+        {/* LEFT COLUMN */}
         <div className="lg:col-span-2 space-y-8">
           
           {/* Expenses Card */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}
-            className="bg-card rounded-3xl p-6 sm:p-8 shadow-[var(--shadow-soft)] border border-border/40"
+            className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100"
           >
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-2xl font-bold font-display flex items-center gap-2">
-                <Receipt className="w-6 h-6 text-primary" /> 
-                Expenses
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
+                <Receipt className="w-5 h-5 text-teal-600" /> Expenses
               </h2>
               {!isClosed && <CreateExpenseDialog projectId={projectId} members={project.members} />}
             </div>
 
             {project.expenses.length === 0 ? (
-              <div className="text-center py-12 bg-muted/30 rounded-2xl border border-dashed border-border/60">
-                <p className="text-muted-foreground font-medium">No expenses recorded yet.</p>
+              <div className="text-center py-10 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                <div className="text-4xl mb-2">🧾</div>
+                <p className="text-slate-500 font-medium">No expenses yet.</p>
                 {project.members.length === 0 && (
-                  <p className="text-sm text-muted-foreground mt-1">Add members first before adding expenses.</p>
+                  <p className="text-xs text-slate-400 mt-1">Add members first, then log expenses.</p>
                 )}
               </div>
             ) : (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {project.expenses.map((expense) => (
-                  <div key={expense.id} className="flex items-center justify-between p-4 rounded-2xl hover:bg-muted/50 transition-colors border border-transparent hover:border-border/50 group">
-                    <div className="flex-1">
-                      <h4 className="font-bold text-foreground text-lg">{expense.description}</h4>
-                      <p className="text-sm text-muted-foreground mt-0.5">
-                        Paid by <span className="font-semibold text-primary/80">{expense.paidByName}</span> • {formatDate(expense.createdAt)}
-                      </p>
-                      <div className="mt-2 flex flex-wrap gap-1">
-                        {expense.splitAmong.map(mId => {
-                          const mName = project.members.find(m => m.id === mId)?.name;
-                          return mName ? (
-                            <span key={mId} className="text-[10px] bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full font-medium">
-                              {mName}
-                            </span>
-                          ) : null;
-                        })}
+                  <div key={expense.id} className="flex items-center justify-between p-4 rounded-2xl hover:bg-slate-50 transition-colors border border-transparent hover:border-slate-100 group">
+                    <div className="flex items-start gap-3 flex-1">
+                      <div className="w-10 h-10 rounded-2xl bg-teal-50 border border-teal-100 flex items-center justify-center flex-shrink-0 mt-0.5">
+                        <Receipt className="w-4 h-4 text-teal-600" />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <h4 className="font-bold text-slate-800 truncate">{expense.description}</h4>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          Paid by <span className="font-semibold text-teal-700">{expense.paidByName}</span> · {formatDate(expense.createdAt)}
+                        </p>
+                        <div className="mt-1.5 flex flex-wrap gap-1">
+                          {expense.splitAmong.map(mId => {
+                            const m = project.members.find(m => m.id === mId);
+                            return m ? (
+                              <span key={mId} className="inline-flex items-center gap-1 text-[10px] bg-teal-50 text-teal-700 px-2 py-0.5 rounded-full font-semibold border border-teal-100">
+                                {m.name}
+                              </span>
+                            ) : null;
+                          })}
+                        </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-4 text-right">
-                      <div className="font-display font-bold text-xl">{formatRupees(expense.amount)}</div>
+                    <div className="flex items-center gap-2 text-right pl-2">
+                      <div className="font-black text-lg text-slate-800">{formatRupees(expense.amount)}</div>
                       {!isClosed && (
-                        <Button 
-                          variant="ghost" 
-                          size="icon" 
-                          className="text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 transition-opacity"
-                          onClick={() => deleteExpense.mutate({ projectId, expenseId: expense.id })}
-                          disabled={deleteExpense.isPending}
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </Button>
+                        <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <Button
+                            variant="ghost" size="icon"
+                            className="text-muted-foreground hover:text-primary h-8 w-8"
+                            onClick={() => setEditingExpense(expense)}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost" size="icon"
+                            className="text-muted-foreground hover:text-destructive h-8 w-8"
+                            onClick={() => deleteExpense.mutate({ projectId, expenseId: expense.id })}
+                            disabled={deleteExpense.isPending}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
                       )}
                     </div>
                   </div>
@@ -259,38 +274,34 @@ export function ProjectDetail() {
           {/* Members Card */}
           <motion.div 
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}
-            className="bg-card rounded-3xl p-6 sm:p-8 shadow-[var(--shadow-soft)] border border-border/40"
+            className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-slate-100"
           >
-            <div className="flex items-center justify-between mb-8">
-              <h2 className="text-2xl font-bold font-display flex items-center gap-2">
-                <Users className="w-6 h-6 text-primary" /> 
-                Members ({project.members.length}/5)
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-xl font-black text-slate-800 flex items-center gap-2">
+                <Users className="w-5 h-5 text-teal-600" /> Members ({project.members.length}/5)
               </h2>
-              {!isClosed && <AddMemberDialog projectId={projectId} currentCount={project.members.length} />}
+              {!isClosed && <AddMemberDialog projectId={projectId} currentCount={project.members.length} existingMembers={project.members} />}
             </div>
 
             {project.members.length === 0 ? (
-              <div className="text-center py-8 bg-muted/30 rounded-2xl border border-dashed border-border/60">
-                <p className="text-muted-foreground font-medium">Add friends to start splitting bills.</p>
+              <div className="text-center py-8 bg-slate-50 rounded-2xl border-2 border-dashed border-slate-200">
+                <div className="text-4xl mb-2">👥</div>
+                <p className="text-slate-500 font-medium">Add friends to start splitting.</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {project.members.map((member) => (
-                  <div key={member.id} className="flex items-center justify-between p-4 bg-muted/30 rounded-2xl border border-border/40">
+                  <div key={member.id} className="flex items-center justify-between p-3 bg-slate-50 rounded-2xl border border-slate-100 hover:border-teal-200 transition-colors group">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center font-bold text-primary">
-                        {member.name.charAt(0).toUpperCase()}
-                      </div>
-                      <span className="font-semibold text-foreground">{member.name}</span>
+                      <MemberAvatar name={member.name} size={40} />
+                      <span className="font-bold text-slate-700">{member.name}</span>
                     </div>
                     {!isClosed && (
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-8 w-8 rounded-full"
+                      <Button
+                        variant="ghost" size="icon"
+                        className="text-muted-foreground hover:text-destructive hover:bg-destructive/10 h-8 w-8 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"
                         onClick={() => removeMember.mutate({ projectId, memberId: member.id })}
                         disabled={removeMember.isPending}
-                        title="Remove Member"
                       >
                         <UserMinus className="w-4 h-4" />
                       </Button>
@@ -300,44 +311,43 @@ export function ProjectDetail() {
               </div>
             )}
           </motion.div>
-
         </div>
 
         {/* RIGHT COLUMN: Settlements */}
         <div className="lg:col-span-1">
           <motion.div 
             initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.2 }}
-            className="bg-gradient-to-b from-primary/10 to-transparent rounded-3xl p-6 sm:p-8 shadow-[var(--shadow-soft)] border border-primary/20 sticky top-24"
+            className="rounded-3xl p-6 sm:p-8 shadow-sm border border-teal-100 sticky top-24"
+            style={{ background: "linear-gradient(160deg, #f0fdf4 0%, #ecfdf5 100%)" }}
           >
-            <h2 className="text-2xl font-bold font-display flex items-center gap-2 mb-8">
-              <Wallet className="w-6 h-6 text-primary" /> 
-              Settlements
+            <h2 className="text-xl font-black text-slate-800 flex items-center gap-2 mb-6">
+              <Wallet className="w-5 h-5 text-teal-600" /> Settlements
             </h2>
 
             {!settlementsData ? (
-               <div className="animate-pulse space-y-4">
-                 <div className="h-16 bg-white/60 rounded-xl"></div>
-                 <div className="h-16 bg-white/60 rounded-xl"></div>
-               </div>
+              <div className="animate-pulse space-y-3">
+                <div className="h-16 bg-white/60 rounded-xl"></div>
+                <div className="h-16 bg-white/60 rounded-xl"></div>
+              </div>
             ) : (
               <>
-                {/* How to settle up */}
-                <div className="mb-8">
-                  <h3 className="text-sm font-bold text-foreground/70 uppercase tracking-wider mb-4">How to settle up</h3>
+                <div className="mb-6">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">How to settle up</h3>
                   {settlementsData.settlements.length === 0 ? (
-                    <div className="bg-white/60 backdrop-blur rounded-2xl p-4 text-center border border-white">
-                      <p className="font-medium text-primary">Everyone is settled up! 🎉</p>
+                    <div className="bg-white rounded-2xl p-4 text-center border border-teal-100 shadow-sm">
+                      <div className="text-2xl mb-1">🎉</div>
+                      <p className="font-bold text-teal-700 text-sm">Everyone is settled up!</p>
                     </div>
                   ) : (
-                    <div className="space-y-3">
+                    <div className="space-y-2">
                       {settlementsData.settlements.map((s, i) => (
-                        <div key={i} className="flex items-center justify-between bg-white shadow-sm rounded-2xl p-4 border border-border/50">
-                          <div className="flex items-center gap-2 text-sm font-medium">
-                            <span className="font-bold text-foreground">{s.from}</span>
-                            <ArrowRightCircle className="w-4 h-4 text-muted-foreground" />
-                            <span className="font-bold text-foreground">{s.to}</span>
+                        <div key={i} className="flex items-center justify-between bg-white shadow-sm rounded-2xl p-3 border border-teal-50">
+                          <div className="flex items-center gap-1.5 text-sm font-semibold min-w-0 overflow-hidden">
+                            <span className="font-black text-slate-700 truncate max-w-[70px]">{s.from}</span>
+                            <ArrowRightCircle className="w-4 h-4 text-teal-400 flex-shrink-0" />
+                            <span className="font-black text-slate-700 truncate max-w-[70px]">{s.to}</span>
                           </div>
-                          <div className="font-display font-bold text-primary">
+                          <div className="font-black text-teal-700 text-sm flex-shrink-0 ml-2">
                             {formatRupees(s.amount)}
                           </div>
                         </div>
@@ -346,37 +356,34 @@ export function ProjectDetail() {
                   )}
                 </div>
 
-                {/* Balances Overview */}
                 <div>
-                  <h3 className="text-sm font-bold text-foreground/70 uppercase tracking-wider mb-4">Balances</h3>
-                  <div className="space-y-3">
+                  <h3 className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-3">Balances</h3>
+                  <div className="space-y-2">
                     {settlementsData.balances.map((b) => (
-                      <div key={b.memberId} className="flex items-center justify-between py-2 border-b border-border/40 last:border-0">
-                        <span className="font-medium">{b.memberName}</span>
-                        <span className={`font-semibold ${b.balance > 0 ? 'text-emerald-600' : b.balance < 0 ? 'text-rose-500' : 'text-muted-foreground'}`}>
+                      <div key={b.memberId} className="flex items-center justify-between py-2 border-b border-teal-100/60 last:border-0">
+                        <div className="flex items-center gap-2">
+                          <MemberAvatar name={b.memberName} size={28} />
+                          <span className="font-semibold text-slate-700 text-sm">{b.memberName}</span>
+                        </div>
+                        <span className={`font-black text-sm ${b.balance > 0 ? 'text-emerald-600' : b.balance < 0 ? 'text-rose-500' : 'text-slate-400'}`}>
                           {b.balance > 0 ? '+' : ''}{formatRupees(b.balance)}
                         </span>
                       </div>
                     ))}
                     {settlementsData.balances.length === 0 && (
-                      <p className="text-sm text-muted-foreground text-center py-2">No active balances</p>
+                      <p className="text-sm text-slate-400 text-center py-2">No balances yet</p>
                     )}
                   </div>
                 </div>
 
-                {/* Download button inside settlements card for closed projects */}
                 {isClosed && (
-                  <div className="mt-8 pt-6 border-t border-primary/20">
+                  <div className="mt-6 pt-5 border-t border-teal-100">
                     <Button
                       onClick={handleDownloadReport}
                       disabled={isDownloading}
-                      className="w-full bg-primary hover:bg-primary/90 text-white rounded-xl gap-2"
+                      className="w-full bg-gradient-to-r from-teal-600 to-emerald-600 hover:from-teal-700 hover:to-emerald-700 text-white rounded-xl gap-2 shadow-md shadow-teal-200"
                     >
-                      {isDownloading ? (
-                        <><Loader2 className="w-4 h-4 animate-spin" /> Generating Report…</>
-                      ) : (
-                        <><Download className="w-4 h-4" /> Download Report (.jpg)</>
-                      )}
+                      {isDownloading ? <><Loader2 className="w-4 h-4 animate-spin" /> Generating…</> : <><Download className="w-4 h-4" /> Download Report (.jpg)</>}
                     </Button>
                   </div>
                 )}
@@ -384,8 +391,16 @@ export function ProjectDetail() {
             )}
           </motion.div>
         </div>
-
       </div>
+
+      {/* Edit Expense Dialog */}
+      <EditExpenseDialog
+        projectId={projectId}
+        members={project.members}
+        expense={editingExpense}
+        open={editingExpense !== null}
+        onOpenChange={(open) => { if (!open) setEditingExpense(null); }}
+      />
     </Layout>
   );
 }
