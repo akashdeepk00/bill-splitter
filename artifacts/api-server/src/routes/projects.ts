@@ -60,13 +60,10 @@ router.get("/projects", async (req, res) => {
         description: projectsTable.description,
         status: projectsTable.status,
         createdAt: projectsTable.createdAt,
-        memberCount: sql<number>`cast(count(distinct ${projectMembersTable.memberId}) as int)`,
-        totalExpenses: sql<number>`coalesce(cast(sum(${expensesTable.amount}) as float), 0)`,
+        memberCount: sql<number>`(select cast(count(*) as int) from ${projectMembersTable} where ${projectMembersTable.projectId} = ${projectsTable.id})`,
+        totalExpenses: sql<number>`coalesce((select cast(sum(amount) as float) from ${expensesTable} where ${expensesTable.projectId} = ${projectsTable.id}), 0)`,
       })
       .from(projectsTable)
-      .leftJoin(projectMembersTable, eq(projectMembersTable.projectId, projectsTable.id))
-      .leftJoin(expensesTable, eq(expensesTable.projectId, projectsTable.id))
-      .groupBy(projectsTable.id)
       .orderBy(projectsTable.createdAt);
     res.json(projects);
   } catch (err) {
