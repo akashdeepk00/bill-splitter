@@ -5,6 +5,7 @@ dist
 tmp
 out-tsc
 *.tsbuildinfo
+tsconfig.tsbuildinfo
 .expo
 .expo-shared
 
@@ -44,6 +45,19 @@ Thumbs.db
 .cursor/rules/nx-rules.mdc
 .github/instructions/nx.instructions.md
 
-# Replit
+# Environment and local tooling
+.env
+.env.local
+.env.*.local
 .cache/
+.config/
 .local/
+.upm/
+__pycache__/
+*.pyc
+venv/
+.venv/
+
+# Replit (legacy paths if present)
+.replit
+replit.nix
